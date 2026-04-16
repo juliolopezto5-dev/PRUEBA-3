@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>El Humo de la Juventud</title>
+    <style>
+        :root {
+            --bg: #0a0a0a;
+            --card: #151515;
+            --text: #d0d0d0;
+            --accent: #e74c3c;
+            --safe: #2ecc71;
+            --warning: #f1c40f;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        #game-wrapper {
+            width: 100%;
+            max-width: 500px;
+            padding: 20px;
+        }
+
+        /* Dashboard de Estadísticas */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: var(--card);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #333;
+        }
+
+        .stat-box { display: flex; flex-direction: column; align-items: center; }
+        .stat-label { font-size: 0.7em; text-transform: uppercase; color: #888; margin-bottom: 5px; }
+        .stat-bar-bg { width: 100%; height: 8px; background: #333; border-radius: 4px; overflow: hidden; }
+        .stat-bar-fill { height: 100%; transition: width 0.5s, background 0.5s; }
+
+        /* Representación Visual: Pulmones y Cigarro */
+        .visuals {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        /* El Pulmón cambia de color según la salud */
+        #lung-icon { transition: color 1s; }
+
+        /* Narrativa */
+        #story-card {
+            background: var(--card);
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+            text-align: center;
+        }
+
+        h2 { margin-top: 0; font-size: 0.9em; color: var(--accent); letter-spacing: 2px; }
+        #age-display { font-size: 1.2em; font-weight: bold; color: #fff; margin-bottom: 10px; display: block;}
+        p { line-height: 1.6; font-size: 1.05em; min-height: 80px; }
+
+        .choices { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+        button {
+            padding: 15px;
+            border: 1px solid #444;
+            background: #222;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95em;
+            transition: all 0.2s;
+        }
+        button:hover:not(:disabled) {
+            background: var(--accent);
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+        button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .event-log {
+            margin-top: 20px;
+            font-size: 0.8em;
+            color: var(--warning);
+            height: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <div class="stats-grid">
+        <div class="stat-box">
+            <span class="stat-label">Salud</span>
+            <div class="stat-bar-bg"><div id="bar-salud" class="stat-bar-fill" style="width: 100%; background: var(--safe);"></div></div>
+        </div>
+        <div class="stat-box">
+            <span class="stat-label">Dinero (€)</span>
+            <div id="val-dinero" style="color: #fff; font-weight: bold;">150</div>
+        </div>
+        <div class="stat-box">
+            <span class="stat-label">Adicción</span>
+            <div class="stat-bar-bg"><div id="bar-adiccion" class="stat-bar-fill" style="width: 0%; background: var(--accent);"></div></div>
+        </div>
+        <div class="stat-box">
+            <span class="stat-label">Ansiedad</span>
+            <div class="stat-bar-bg"><div id="bar-ansiedad" class="stat-bar-fill" style="width: 0%; background: var(--warning);"></div></div>
+        </div>
+    </div>
+
+    <div class="visuals">
+        <div id="lung-icon" title="Estado Pulmonar">🫁</div>
+        <div id="cig-icon" title="Nivel de Dependencia">🚬</div>
+    </div>
+
+    <div id="story-card">
+        <h2>EL HUMO DE LA JUVENTUD</h2>
+        <span id="age-display">Edad: 15 años</span>
+        <p id="narrative-text">Estás detrás del instituto. Unos amigos te pasan un cigarrillo encendido. "Es solo humo", dicen. ¿Qué haces?</p>
+        
+        <div id="choice-container" class="choices">
+            </div>
+        
+        <div id="event-log" class="event-log"></div>
+    </div>
+</div>
+
+<script>
+    // Estado inicial
+    let state = {
+        edad: 15,
+        salud: 100,
+        dinero: 150,
+        adiccion: 0,
+        ansiedad: 10,
+        fumando: false
+    };
+
+    const textEl = document.getElementById('narrative-text');
+    const ageEl = document.getElementById('age-display');
+    const choicesEl = document.getElementById('choice-container');
+    const logEl = document.getElementById('event-log');
+
+    function updateUI() {
+        // Barras
+        document.getElementById('bar-salud').style.width = state.salud + "%";
+        document.getElementById('bar-adiccion').style.width = state.adiccion + "%";
+        document.getElementById('bar-ansiedad').style.width = state.ansiedad + "%";
+        document.getElementById('val-dinero').innerText = Math.floor(state.dinero);
+
+        // Visualización de pulmones (de verde a negro)
+        const lung = document.getElementById('lung-icon');
+        if (state.salud > 70) lung.style.color = "#2ecc71";
+        else if (state.salud > 40) lung.style.color = "#d4ac0d";
+        else lung.style.color = "#333";
+
+        // Visualización de cigarrillo (crece con adicción)
+        document.getElementById('cig-icon').style.transform = `scale(${1 + (state.adiccion/100)})`;
+
+        ageEl.innerText = `Edad: ${state.edad} años`;
+
+        // Condiciones de derrota
+        if (state.salud <= 0) finish("Has fallecido debido a complicaciones respiratorias. Tu viaje termina aquí.");
+        if (state.dinero <= 0) finish("La pobreza te ha alcanzado. No tienes para comer ni para pagar un techo. El tabaco consumió tus ahorros.");
+    }
+
+    function nextYear(action) {
+        state.edad += 1;
+        logEl.innerText = "";
+
+        // Lógica de adicción y salud
+        if (state.fumando) {
+            state.adiccion = Math.min(100, state.adiccion + 10);
+            state.salud -= (5 + Math.floor(state.adiccion / 10));
+            state.dinero -= (20 + state.adiccion); // El tabaco sale más caro si fumas más
+            state.ansiedad = Math.max(0, state.ansiedad - 15); // Fumar baja la ansiedad temporalmente
+        } else {
+            if (state.adiccion > 0) {
+                state.ansiedad = Math.min(100, state.ansiedad + 20); // El mono sube la ansiedad
+                state.adiccion = Math.max(0, state.adiccion - 5);
+                logEl.innerText = "La abstinencia te genera bloqueos mentales...";
+            }
+            state.salud = Math.min(100, state.salud + 2);
+        }
+
+        // Ganancia de dinero anual (trabajo/paga)
+        state.dinero += 50 + (state.edad * 2);
+
+        // Generar narrativa según edad
+        let story = "";
+        if (state.edad < 20) story = "Época de estudios. La presión social es fuerte.";
+        else if (state.edad < 30) story = "Buscas tu primer trabajo serio. Los descansos para fumar son tu único respiro.";
+        else if (state.edad < 45) story = "Te planteas formar una familia. Tus pulmones empiezan a protestar.";
+        else story = "Los años no perdonan. Cada calada se siente como una piedra en el pecho.";
+
+        renderScene(story);
+    }
+
+    function renderScene(story) {
+        textEl.innerText = story;
+        choicesEl.innerHTML = "";
+
+        // Opción: Fumar
+        const btnFumar = document.createElement('button');
+        btnFumar.innerText = state.fumando ? "Seguir fumando este año" : "Empezar a fumar";
+        btnFumar.onclick = () => { state.fumando = true; nextYear(); };
+        choicesEl.appendChild(btnFumar);
+
+        // Opción: Dejarlo (Solo si está fumando)
+        if (state.fumando || state.adiccion > 0) {
+            const btnDejar = document.createElement('button');
+            btnDejar.innerText = "Intentar dejarlo (Requiere voluntad)";
+            // Bloqueo por ansiedad: si la ansiedad es muy alta, el botón es difícil de usar
+            if (state.ansiedad > 70) {
+                btnDejar.disabled = true;
+                btnDejar.innerText = "BLOQUEO: Ansiedad demasiado alta";
+            }
+            btnDejar.onclick = () => { 
+                state.fumando = false; 
+                state.ansiedad += 10;
+                nextYear(); 
+            };
+            choicesEl.appendChild(btnDejar);
+        }
+
+        // Opción: Deporte (Mejora salud, baja ansiedad)
+        const btnDeporte = document.createElement('button');
+        btnDeporte.innerText = "Hacer deporte y cuidarte";
+        btnDeporte.onclick = () => { 
+            state.salud = Math.min(100, state.salud + 10);
+            state.ansiedad = Math.max(0, state.ansiedad - 20);
+            nextYear();
+        };
+        choicesEl.appendChild(btnDeporte);
+
+        updateUI();
+    }
+
+    function finish(msg) {
+        textEl.innerText = msg;
+        choicesEl.innerHTML = `<button onclick="location.reload()">Empezar de nuevo desde los 15 años</button>`;
+    }
+
+    // Inicio
+    updateUI();
+    renderScene("Estás a las puertas de la vida adulta. El primer cigarro está frente a ti. ¿Cómo empezará tu historia?");
+
+</script>
+</body>
+</html>
